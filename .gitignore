@@ -1,0 +1,7 @@
+game.exe
+game-linux
+game.wasm
+game
+__pycache__/
+*.actual
+.zig-cache/

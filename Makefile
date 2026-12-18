@@ -1,0 +1,21 @@
+PYTHON ?= python
+FLAGS = -Wall -Wextra -std=c11 -Os
+ifeq ($(OS),Windows_NT)
+BIN = game.exe
+else
+BIN = game
+endif
+
+.PHONY: all web linux test
+all: $(BIN) web
+
+$(BIN): game.c
+	$(CC) $(FLAGS) $< -o $@ -lm
+linux: game.c
+	zig cc -target x86_64-linux-gnu $(FLAGS) $< -o game-linux -lm
+game.wasm: game.c
+	zig cc -target wasm32-freestanding -nostdlib -fno-builtin $(FLAGS) -Wl,--no-entry -Wl,--export=init -Wl,--export=setup -Wl,--export=cell -Wl,--export=active -Wl,--export=step $< -o $@
+web: game.wasm
+	$(PYTHON) build.py
+test: all
+	$(PYTHON) test.py
