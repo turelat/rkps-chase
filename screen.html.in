@@ -1,0 +1,52 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CHASE</title><style>
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px system-ui}main{max-width:1060px;margin:auto;padding:4vh 20px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+small,b,label{font:bold 14px Consolas,monospace;letter-spacing:1px}small,b{color:var(--a)}h1{font:1000 italic clamp(35px,6vw,66px)/1 Arial;letter-spacing:-.06em;margin:8px 0 16px}button{font:700 15px system-ui;color:inherit;background:var(--panel);border:1px solid #8885;padding:12px 16px;cursor:pointer;border-radius:9px;touch-action:manipulation}button:hover,button:focus-visible{outline:2px solid var(--a)}button.primary{background:var(--a);color:var(--bg)}button:disabled{opacity:.55}svg{display:block;width:100%}section{margin-top:16px}p{line-height:1.55;margin:6px 0}#status{font-weight:bold;font-size:19px}footer{margin-top:20px;opacity:.76;font-size:14px}
+@media(max-width:600px){main{padding:18px 10px}button{padding:10px;font-size:14px}}
+body{--bg:#0b1120;--panel:#192439;--fg:#e7f2ff;--a:#63f4d6;background:radial-gradient(ellipse at top,#182d43,#0a101d 80%);min-height:100vh}
+#map{display:grid;grid-template-columns:repeat(20,1fr);padding:6px;background:#080e1b;gap:2px;border-radius:14px;border:1px solid #344360}
+#map div{aspect-ratio:1;border-radius:10%;background:#16233a;position:relative}
+#map .wall{background:repeating-linear-gradient(130deg,#283751 0 5px,#334764 5px 9px);border:1px solid #50617a}
+#map .zap{background:#47351e}#map .me{box-shadow:inset 0 0 0 2px var(--a);background:#16464a}
+#map .near{cursor:pointer}#map .near:hover{outline:2px solid white;z-index:1}
+#pad{display:grid;grid-template-columns:repeat(3,56px);gap:5px}#pad button{font:22px Arial;padding:8px}
+#pad button:nth-child(5){color:var(--a)}.actions{display:grid;gap:6px}.info{flex:1;min-width:215px}.bot{color:#ff737f}.gold{color:#ffc458}
+@media(max-width:700px){.info{min-width:100%}#map{gap:1px;padding:2px}#pad{grid-template-columns:repeat(3,45px)}}
+</style><main><header><div><small>СЕКТОР 05  /  ВЫСОКОЕ НАПРЯЖЕНИЕ</small><h1>CHASE</h1></div><div class="row"><b id="score"></b><button onclick="reset(1)">Заново</button><button onclick="reset(0)" class="primary">Новая карта</button></div></header>
+<div id="map" aria-label="Поле 20 на 10"></div>
+<section class="row"><div class="info"><div id="status" role="status"></div><p>Заведи всех <strong class="bot">роботов</strong> в <strong class="gold">разряды</strong>. Стены тоже под током. Каждый ход роботы идут на одну клетку к тебе.</p><b>◆ ТЫ</b>　<span class="bot">▣ РОБОТ</span>　<span class="gold">ϟ РАЗРЯД</span></div>
+<div id="pad"></div><div class="actions"><button onclick="move(0)">Прыжок · 0</button><button onclick="move(10)">Ждать до конца</button><button onclick="move(-1)">Сдаться</button></div></section>
+<footer>Стрелки или цифры 1–9 как на цифровой клавиатуре. 5 — пропустить ход. Прыжок переносит в случайную клетку, даже опасную. R — повтор карты.</footer>
+<script>const $=s=>document.querySelector(s),g=new WebAssembly.Instance(new WebAssembly.Module(Uint8Array.from(atob('@WASM@'),c=>c.charCodeAt(0))),{env:Math}).exports;
+g.init(crypto.getRandomValues(new Uint32Array(1))[0]);
+let turn,result,timer;
+const icon=body=>'<svg viewBox="0 0 48 48">'+body+'</svg>';
+const icons={88:icon('<path fill="#ffc458" d="M25 5L11 28H22L19 44L38 19H26L31 5Z"/>'),
+42:icon('<path fill="#65ffda" d="M24 4L43 36L24 30L5 36Z"/><path fill="#0b333b" d="M24 15L30 26L24 24L18 26Z"/><path fill="#fff" d="M20 34L24 44L28 34Z"/>'),
+43:icon('<path stroke="#ff737f" stroke-width="4" d="M24 7V17M6 22V32M42 22V32M15 34V41M33 34V41"/><circle cx="24" cy="7" r="4" fill="#ff737f"/><rect x="10" y="13" width="28" height="24" rx="6" fill="#ff737f"/><path stroke="#321627" stroke-width="9" d="M13 24H35"/><path stroke="white" stroke-width="4" d="M16 24H21M27 24H32"/>')};
+function draw(){
+ let a=Array.from({length:200},(_,i)=>g.cell(i)),me=a.indexOf(42);
+ $('#map').replaceChildren();
+ a.forEach((v,i)=>{
+  let d=document.createElement('div'),wall=v===88&&(i<20||i>=180||i%20===0||i%20===19);
+  d.className=wall?'wall':v===42?'me':v===88?'zap':'';
+  if(!wall)d.innerHTML=icons[v]||'';
+  let x=i%20-me%20,y=Math.floor(i/20)-Math.floor(me/20);
+  if(Math.abs(x)<=1&&Math.abs(y)<=1){d.classList.add('near');d.onclick=()=>move(5+x-3*y)}
+  $('#map').append(d)
+ });
+ $('#score').textContent='ХОД '+turn+'   /   РОБОТЫ '+g.active();
+ $('#status').textContent=['Твой ход','Победа! Все роботы отключены','Робот тебя поймал','Ты попал под напряжение','Ты сдался'][result];
+ if(timer&&!result)$('#status').textContent='Роботы приближаются…';
+ document.querySelectorAll('section button').forEach(b=>b.disabled=!!result||!!timer)
+}
+function reset(same){clearInterval(timer);timer=null;g.setup(same);turn=result=0;draw()}
+function move(key){
+ if(result||timer)return;
+ function advance(){result=g.step(key);turn++;if(result){clearInterval(timer);timer=null}draw()}
+ if(key===10)timer=setInterval(advance,390);
+ advance()
+}
+;[7,8,9,4,5,6,1,2,3].forEach(k=>{let b=document.createElement('button');b.textContent=' ↙↓↘←•→↖↑↗'[k];b.title=k===5?'Пропустить ход':'Ход '+k;b.onclick=()=>move(k);$('#pad').append(b)});
+onkeydown=e=>{if(e.code==='KeyR')return reset(1);let k=({ArrowUp:8,ArrowLeft:4,ArrowRight:6,ArrowDown:2})[e.key]??(/^\d$/.test(e.key)?+e.key:null);if(k!==null){e.preventDefault();move(k)}};
+reset(0)
+</script></main></html>
