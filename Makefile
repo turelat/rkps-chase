@@ -25,3 +25,9 @@ program.h: rules.logic translate.py
 
 game32.exe: game.c vm.h program.h
 	zig cc -target x86-windows-gnu $(FLAGS) $< -o $@ -lm
+
+.PHONY: properties check
+properties: web
+	node properties.js
+
+check: test properties
